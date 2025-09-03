@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comparar Orçamento de Exames</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7fa;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 20px;
+        }
+        .search-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+        #searchInput {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        #dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            width: 100%;
+            background-color: white;
+            border: 1px solid #ddd;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 10;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            display: none;
+        }
+        .dropdown-item {
+            padding: 12px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .dropdown-item:hover {
+            background-color: #f0f0f0;
+        }
+        table {
+            width: 100%;
+            max-width: 1200px;
+            border-collapse: collapse;
+            margin-top: 20px;
+            background-color: white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #1a2b5f;
+            color: white;
+        }
+        .competitor-input {
+            width: 100px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .higher {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .lower {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .equal {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .total-row th {
+            background-color: #ebebebd8;
+            color: #525252;
+            font-weight: bold;
+        }
+        .delete-btn {
+            cursor: pointer;
+            color: #dc3545;
+            font-size: 16px;
+            transition: color 0.2s;
+        }
+        .delete-btn:hover {
+            color: #a71d2a;
+        }
+        @media (max-width: 768px) {
+            table {
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>Comparar Orçamentos de Exames</h1>
+    <div class="search-container">
+        <input type="text" id="searchInput" placeholder="Busque por nome do exame...">
+        <div id="dropdown"></div>
+    </div>
+    <table id="comparisonTable">
+        <thead id="tableHeader"></thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <script>
+        const sheetsUrl = 'https://script.google.com/macros/s/AKfycbxP9xfvvS3xhlWVLJRyIJTLUnA-tulKJdUWECrx-DHsttR2c2CZPL-BJ1w80WjY8w7A/exec';
+
+        const testData = [
+            { Tabela: 'Tabela1', Exame: 'Exame Sangue Completo', Valor: 150 },
+            { Tabela: 'Tabela2', Exame: 'Exame Sangue Completo', Valor: 140 },
+        ];
+
+        let examsData = {};
+        let tables = new Set();
+        let competitorTotals = 0;
+
+        async function loadData() {
+            let data;
+            try {
+                const response = await fetch(sheetsUrl);
+                if (response.ok) {
+                    data = await response.json();
+                } else {
+                    throw new Error('Falha ao carregar dados do Google Sheets');
+                }
+            } catch (error) {
+                console.warn('Usando dados de teste:', error);
+                data = testData;
+            }
+
+            data.forEach(row => {
+                const tabela = row.Tabela;
+                const exame = row.Exame;
+                const valor = parseFloat(row.Valor);
+                if (!examsData[exame]) {
+                    examsData[exame] = {};
+                }
+                examsData[exame][tabela] = valor;
+                tables.add(tabela);
+            });
+
+            tables = Array.from(tables).sort();
+            renderTableHeader();
+        }
+
+        function renderTableHeader() {
+            const header = document.getElementById('tableHeader');
+            let headerRow = '<tr><th>Exame</th><th>Valor</th>';
+            tables.forEach(tabela => {
+                headerRow += `<th>${tabela}</th>`;
+            });
+            headerRow += '<th></th></tr>';
+
+            let totalRow = '<tr class="total-row"><th>Total</th><th id="competitorTotal">R$ 0.00</th>';
+            tables.forEach(tabela => {
+                totalRow += `<th id="total-${tabela}">R$ 0.00</th>`;
+            });
+            totalRow += '<th></th></tr>';
+
+            header.innerHTML = headerRow + totalRow;
+        }
+
+        function updateTotals() {
+            competitorTotals = 0;
+            const inputs = document.querySelectorAll('.competitor-input');
+            inputs.forEach(input => {
+                const value = parseFloat(input.value);
+                if (!isNaN(value)) {
+                    competitorTotals += value;
+                }
+            });
+            document.getElementById('competitorTotal').textContent = `R$ ${competitorTotals.toFixed(2)}`;
+
+            tables.forEach(tabela => {
+                const totalCell = document.getElementById(`total-${tabela}`);
+                let total = 0;
+                const rows = document.getElementById('tableBody').querySelectorAll('tr');
+                rows.forEach(row => {
+                    const cell = row.querySelector(`td[data-tabela="${tabela}"]`);
+                    if (cell && cell.textContent !== 'N/A') {
+                        const value = parseFloat(cell.textContent.replace('R$ ', ''));
+                        if (!isNaN(value)) {
+                            total += value;
+                        }
+                    }
+                });
+                totalCell.textContent = `R$ ${total.toFixed(2)}`;
+            });
+        }
+
+        function addExamToTable(exame) {
+            const body = document.getElementById('tableBody');
+            const row = document.createElement('tr');
+            row.innerHTML = `<td>${exame}</td><td><input type="number" class="competitor-input" placeholder="R$ Digite valor" oninput="compareValues(this, '${exame}')"></td>`;
+            tables.forEach(tabela => {
+                const valor = examsData[exame][tabela];
+                const displayValor = valor ? `R$ ${valor.toFixed(2)}` : 'N/A';
+                row.innerHTML += `<td data-tabela="${tabela}">${displayValor}</td>`;
+            });
+            row.innerHTML += `<td><i class="fas fa-trash delete-btn" onclick="deleteRow(this)"></i></td>`;
+            body.appendChild(row);
+            updateTotals();
+        }
+
+        function deleteRow(button) {
+            const row = button.parentElement.parentElement;
+            row.remove();
+            updateTotals();
+        }
+
+        function compareValues(input, exame) {
+            const competitorValue = parseFloat(input.value);
+            const row = input.parentElement.parentElement;
+            tables.forEach(tabela => {
+                const cell = row.querySelector(`td[data-tabela="${tabela}"]`);
+                const tableValue = examsData[exame][tabela];
+                if (tableValue) {
+                    if (competitorValue > tableValue) {
+                        cell.className = 'higher';
+                    } else if (competitorValue < tableValue) {
+                        cell.className = 'lower';
+                    } else {
+                        cell.className = 'equal';
+                    }
+                    cell.textContent = `R$ ${tableValue.toFixed(2)}`;
+                }
+            });
+            updateTotals();
+        }
+
+        function filterExams(query) {
+            const dropdown = document.getElementById('dropdown');
+            dropdown.innerHTML = '';
+            if (!query) {
+                dropdown.style.display = 'none';
+                return;
+            }
+            const matchingExams = Object.keys(examsData).filter(exame => exame.toLowerCase().includes(query.toLowerCase()));
+            if (matchingExams.length === 0) {
+                dropdown.style.display = 'none';
+                return;
+            }
+            matchingExams.forEach(exame => {
+                const item = document.createElement('div');
+                item.className = 'dropdown-item';
+                item.textContent = exame;
+                item.onclick = () => {
+                    addExamToTable(exame);
+                    document.getElementById('searchInput').value = '';
+                    dropdown.style.display = 'none';
+                };
+                dropdown.appendChild(item);
+            });
+            dropdown.style.display = 'block';
+        }
+
+        document.getElementById('searchInput').addEventListener('input', (e) => filterExams(e.target.value));
+        document.addEventListener('click', (e) => {
+            if (!document.querySelector('.search-container').contains(e.target)) {
+                document.getElementById('dropdown').style.display = 'none';
+            }
+        });
+
+        loadData();
+    </script>
+</body>
+</html>
