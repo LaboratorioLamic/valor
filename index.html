@@ -108,9 +108,34 @@
         .delete-btn:hover {
             color: #a71d2a;
         }
+        /* Loading overlay styles */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .loading-icon {
+            font-size: 64px;
+            color: #2c3e50;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
         @media (max-width: 768px) {
             table {
                 font-size: 14px;
+            }
+            .loading-icon {
+                font-size: 48px;
             }
         }
     </style>
@@ -120,6 +145,10 @@
     <div class="search-container">
         <input type="text" id="searchInput" placeholder="Busque por nome do exame...">
         <div id="dropdown"></div>
+    </div>
+    <!-- Loading overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <i class="fas fa-spinner loading-icon"></i>
     </div>
     <table id="comparisonTable">
         <thead id="tableHeader"></thead>
@@ -139,6 +168,9 @@
         let competitorTotals = 0;
 
         async function loadData() {
+            // Show loading overlay
+            document.getElementById('loadingOverlay').style.display = 'flex';
+            
             let data;
             try {
                 const response = await fetch(sheetsUrl);
@@ -165,6 +197,8 @@
 
             tables = Array.from(tables).sort();
             renderTableHeader();
+            // Hide loading overlay after rendering
+            document.getElementById('loadingOverlay').style.display = 'none';
         }
 
         function renderTableHeader() {
